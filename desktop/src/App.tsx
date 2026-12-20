@@ -7,6 +7,7 @@ import { get, patch, runJob } from "./api";
 import { cleanError, type Currency, dateTime } from "./format";
 import { Toast } from "./ui";
 import type { AppContext, PageKey, Theme } from "./types";
+import { LogoMark } from "./LogoMark";
 import { OverviewPage } from "./pages/OverviewPage";
 import { UsagePage } from "./pages/UsagePage";
 import { PricesPage } from "./pages/PricesPage";
@@ -128,12 +129,22 @@ export default function App() {
       try {
         const current = await reloadStatus();
         await refreshKeys();
-        if (current.credential?.configured && !current.market_at && !bootRan.current) {
+        if (current.credential?.configured && !bootRan.current) {
           bootRan.current = true;
-          setToast({ type: "info", text: "首次使用，正在拉取行情和最近 31 天用量…" });
+          setToast({
+            type: "info",
+            text: current.market_at
+              ? "正在后台刷新行情与用量，并自动更新路由建议…"
+              : "正在拉取行情、最近 31 天用量，并自动测算路由…",
+          });
           try {
-            await runTask("refresh-data");
-            notify("success", "行情与用量已同步。");
+            const finished = await runTask("refresh-data");
+            await refreshKeys();
+            if (finished.result?.route_error) {
+              notify("info", "行情与用量已更新；路由建议暂时未能测算，可在路由页查看原因。");
+            } else {
+              notify("success", "行情、用量与路由建议已自动更新；预设没有被修改。");
+            }
           } catch (error) {
             notify("error", cleanError(error));
           }
@@ -164,6 +175,23 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [reloadStatus]);
 
+  // While the window is open, keep data and the dry-run suggestion fresh. This
+  // only reads OpenRouter and runs the local optimizer; it never applies a preset.
+  const autoRefreshMinutes = Number(status?.settings?.auto_refresh_minutes) || 30;
+  useEffect(() => {
+    if (!status?.credential?.configured) return;
+    const timer = window.setInterval(async () => {
+      if (document.visibilityState !== "visible" || jobActiveRef.current) return;
+      try {
+        await runTask("refresh-data");
+        await refreshKeys();
+      } catch {
+        // A background refresh should never interrupt the user with a modal or toast storm.
+      }
+    }, Math.max(1, autoRefreshMinutes) * 60_000);
+    return () => window.clearInterval(timer);
+  }, [autoRefreshMinutes, status?.credential?.configured, runTask, refreshKeys]);
+
   const meta = PAGE_META[page];
   const currencyEnabled = ["overview", "usage", "prices"].includes(page);
   const fx = status?.fx || { rate: 7, source: "fallback", at: "", stale: true };
@@ -182,7 +210,7 @@ export default function App() {
     return (
       <div className="boot-screen">
         <div className="boot-card">
-          <span className="brand-mark large"><Route size={24} /></span>
+          <LogoMark size={48} className="boot-logo" />
           <h1>无法打开 OR Console</h1>
           <p>{bootError}</p>
           <button className="btn btn-primary btn-md" onClick={() => location.reload()}>重新加载</button>
@@ -194,7 +222,7 @@ export default function App() {
   if (!status) {
     return (
       <div className="boot-screen">
-        <div className="boot-loading"><span className="brand-mark large"><Route size={24} /></span><strong>OR Console</strong><span>正在准备本地控制台…</span></div>
+        <div className="boot-loading"><LogoMark size={52} className="boot-logo" /><strong>OR Console</strong><span>正在准备本地控制台…</span></div>
       </div>
     );
   }
@@ -205,7 +233,7 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark"><Route size={20} strokeWidth={2.4} /></span>
+          <LogoMark size={36} />
           <div><strong>OR Console</strong><span>OPENROUTER PRESET</span></div>
         </div>
 
@@ -281,15 +309,19 @@ export default function App() {
 
             <button className="refresh-btn" disabled={!!job || !configured} onClick={async () => {
               try {
-                await runTask("refresh-data");
+                const finished = await runTask("refresh-data");
                 await refreshKeys();
-                notify("success", "行情、用量与汇率已刷新；预设没有被修改。");
+                if (finished.result?.route_error) {
+                  notify("info", "行情、用量与汇率已刷新；自动测算暂未完成，可稍后重试。");
+                } else {
+                  notify("success", "行情、用量与路由建议已自动更新；预设没有被修改。");
+                }
               } catch (error) {
                 notify("error", cleanError(error));
               }
             }}>
               <RefreshCw size={16} className={job ? "spin" : ""} />
-              <span>{job ? "同步中" : "刷新数据"}</span>
+              <span>{job ? "同步中" : "刷新"}</span>
             </button>
           </div>
         </header>

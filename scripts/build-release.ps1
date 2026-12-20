@@ -23,9 +23,11 @@ if (-not $SkipFrontend) {
 }
 
 & $python -m PyInstaller --noconfirm --clean --name OR-Console --onedir --windowed `
+  --icon 'branding/or-console.ico' `
   --add-data 'desktop/dist;desktop/dist' `
   --add-data 'config.example.json;.' `
   --add-data 'route-optimizer.py;bridge' `
+  --add-data 'branding/or-console.ico;branding' `
   --collect-all webview --collect-all pythonnet --collect-all clr_loader `
   --collect-submodules keyring.backends console_entry.py
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller build failed.' }

@@ -10,6 +10,7 @@ import urllib.request
 
 from . import __version__
 from .locks import OperationBusy, ProcessLock
+from .paths import resource_root
 from .server import create_app
 
 
@@ -62,7 +63,8 @@ def main() -> None:
             background_color="#F6F7F9",
             text_select=True,
         )
-        webview.start(gui="edgechromium", debug=False, private_mode=False)
+        icon = resource_root() / "branding" / "or-console.ico"
+        webview.start(gui="edgechromium", debug=False, private_mode=False, icon=str(icon) if icon.exists() else None)
         server.should_exit = True
         thread.join(timeout=5)
     except Exception as exc:

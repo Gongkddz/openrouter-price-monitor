@@ -1078,11 +1078,27 @@ class ConsoleService:
         market = self.refresh_market(progress)
         progress("同步最近 31 天用量…")
         usage = self.sync_usage(progress)
+        # Dry-run only: reads the freshly synced data, never changes the preset.
+        # Folding it into the refresh keeps opening/refreshing the console a
+        # single zero-click path for the user.
+        route = None
+        route_error = None
+        try:
+            route = self._job_simulate(progress)
+        except Exception as exc:
+            route_error = str(exc)
         return {
             "fx": fx,
             "market": {"model": market["model"], "endpoints": len(market["endpoints"]),
                        "preset_version": market["preset"].get("version"), "fetched_at": market["fetched_at"]},
             "usage": usage,
+            "route": {
+                "run_status": route.get("run_status"),
+                "preset_version": route.get("preset_version"),
+                "applied": False,
+                "reasons": route.get("reasons") or [],
+            } if route else None,
+            "route_error": route_error,
         }
 
     def submit_job(self, kind: str, *, expected_version: int | None = None) -> dict:

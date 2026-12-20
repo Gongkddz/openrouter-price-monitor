@@ -73,9 +73,12 @@ export function OverviewPage({ ctx }: { ctx: AppContext }) {
   }, [usage, chartMode, currency, rate, dark]);
 
   const providerOption = useMemo(() => {
-    const rows = (usage?.by_provider || []).filter((r: any) => r.usd > 0).slice(0, 6);
+    const all = (usage?.by_provider || []).filter((r: any) => r.usd > 0);
+    const top = all.slice(0, 5);
+    const other = all.slice(5).reduce((sum: number, row: any) => sum + row.usd, 0);
+    const rows = other > 0 ? [...top, { name: "其他供应商", usd: other }] : top;
     const colors = ["#2563eb", "#0d9488", "#f97316", "#7c3aed", "#38bdf8", "#e11d48"];
-    const total = rows.reduce((sum: number, row: any) => sum + row.usd, 0);
+    const total = all.reduce((sum: number, row: any) => sum + row.usd, 0);
     return {
       ...chartBase(dark),
       tooltip: { ...chartBase(dark).tooltip, trigger: "item", valueFormatter: (v: number) => money(v, currency, rate, 3) },
@@ -194,7 +197,14 @@ export function OverviewPage({ ctx }: { ctx: AppContext }) {
               {route.active_order.length > 6 && <div className="more-hint">另有 {route.active_order.length - 6} 个合格端点按顺序候补</div>}
             </div>
           ) : (
-            <EmptyState title="尚未生成路由分析" text="试算会按真实用量计算顺序，不会写回预设。" action={<Button variant="primary" onClick={() => navigate("routing")}><Route size={15} />去试算</Button>} />
+            <EmptyState
+              icon={jobActive ? <RefreshCw size={24} className="spin" /> : <Route size={24} />}
+              title={!configured ? "连接后自动展示当前路由" : jobActive ? "正在自动测算路由…" : "路由建议正在准备"}
+              text={!configured ? "配置 Management Key 后，行情、账单与路由分析会自动加载，不需要手动开始试算。" : "打开应用时已自动读取账单和行情；结果会直接出现在这里，不写回预设。"}
+              action={!configured
+                ? <Button variant="primary" onClick={() => navigate("keys")}>配置管理 Key</Button>
+                : !jobActive ? <Button onClick={() => navigate("routing")}>查看路由页 <ArrowRight size={15} /></Button> : undefined}
+            />
           )}
         </section>
 
@@ -224,7 +234,14 @@ export function OverviewPage({ ctx }: { ctx: AppContext }) {
               }} disabled={jobActive}><RefreshCw size={13} />重新试算</button>
             </>
           ) : (
-            <EmptyState icon={<Sparkles size={24} />} title="还差一次试算" text="不会自动写回；计算完成后会给出明确的写回原因。" action={<Button variant="primary" onClick={() => navigate("routing")}>进入路由与预设 <ArrowRight size={15} /></Button>} />
+            <EmptyState
+              icon={jobActive ? <RefreshCw size={24} className="spin" /> : <Sparkles size={24} />}
+              title={!configured ? "配置后自动生成建议" : jobActive ? "正在自动测算更新建议…" : "本次建议暂时没有生成"}
+              text={!configured ? "连接管理 Key 后，每次打开或刷新都会自动计算，无需点击“开始试算”。" : "只做只读测算；如果行情或用量暂时缺失，可以直接刷新，或到路由页查看原因。"}
+              action={!configured
+                ? <Button variant="primary" onClick={() => navigate("keys")}>配置管理 Key <ArrowRight size={15} /></Button>
+                : !jobActive ? <Button onClick={() => navigate("routing")}>查看路由页 <ArrowRight size={15} /></Button> : undefined}
+            />
           )}
         </section>
       </div>

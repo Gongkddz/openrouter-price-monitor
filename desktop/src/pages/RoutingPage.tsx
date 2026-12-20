@@ -13,7 +13,7 @@ const statusTone: Record<string, any> = {
 };
 
 export function RoutingPage({ ctx }: { ctx: AppContext }) {
-  const { currency, rate, tick, notify, bump, jobActive, runTask, scope: _scope } = ctx;
+  const { currency, rate, tick, notify, bump, jobActive, runTask, status } = ctx;
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -41,6 +41,8 @@ export function RoutingPage({ ctx }: { ctx: AppContext }) {
   const latest = data?.latest;
   const stale = !!(latest && data?.current_preset?.version && latest.preset_version !== data.current_preset.version);
   const canApply = !!(latest && !latest.applied && !latest.same && !stale && (latest.hard_reasons?.length || 0) > 0);
+  const autoRunning = simulating || !!jobActive;
+  const configured = !!status?.credential?.configured;
 
   const simulate = async () => {
     setSimulating(true);
@@ -94,8 +96,10 @@ export function RoutingPage({ ctx }: { ctx: AppContext }) {
     <div className="page-stack">
       <div className="route-scope-banner">
         <div className="scope-lock"><ShieldCheck size={18} /></div>
-        <div><strong>优化与写回口径固定：全部可见 Key · 最近 {data?.policy?.days || 7} 天</strong><p>顶栏的“分析范围”只影响用量和价格分析页；它不会改变这里，也不会让更新只作用于某一个 Key。</p></div>
-        <Button onClick={simulate} disabled={simulating || !!jobActive}><RefreshCw size={15} className={simulating ? "spin" : ""} />{simulating ? "试算中…" : "重新试算"}</Button>
+        <div><strong>自动测算 · 全部可见 Key · 最近 {data?.policy?.days || 7} 天</strong><p>打开、刷新和定时更新时自动测算；只读账单与行情、不调用模型、不消耗 Token、不改预设。顶栏筛选只影响分析，不影响写回口径。</p></div>
+        <button className="text-link quiet-refresh" onClick={simulate} disabled={autoRunning || !configured} title="静默重新测算，不会写回预设">
+          <RefreshCw size={13} className={autoRunning ? "spin" : ""} />{autoRunning ? "自动测算中" : "重新测算"}
+        </button>
       </div>
 
       {error && data && <ErrorBanner text={error} />}
@@ -106,16 +110,27 @@ export function RoutingPage({ ctx }: { ctx: AppContext }) {
       )}
 
       {!latest ? (
-        <section className="card route-empty-card">
-          <EmptyState icon={<Sparkles size={28} />} title="先看方案，再决定是否更新"
-            text="会按全部可见 Key 的真实 Token 结构与缓存画像、各端点实时价格、健康信号和既定规则计算推荐顺序。默认不写回。"
-            action={<Button variant="primary" size="lg" onClick={simulate} disabled={simulating || !!jobActive}>{simulating ? <RefreshCw size={16} className="spin" /> : <Play size={16} />}{simulating ? "正在试算…" : "开始试算"}</Button>} />
+        <section className="card route-empty-card auto-calc-card">
+          {autoRunning ? (
+            <>
+              <div className="auto-calc-orb"><RefreshCw size={26} className="spin" /></div>
+              <h2>正在自动测算路由建议…</h2>
+              <p>不用点任何按钮。正在读取实时行情、账单与规则；完成后这里会直接变成结论页，已有结果也会先展示、再在后台刷新。</p>
+              <div className="auto-calc-facts"><span><ShieldCheck size={14} />无模型调用</span><span><Clock3 size={14} />不消耗 Token</span><span><CheckCircle2 size={14} />不写回预设</span></div>
+            </>
+          ) : configured ? (
+            <EmptyState icon={<RefreshCw size={26} />} title="这次自动测算没有完成" text="可能是一时没有拉取到数据、用量窗口内缺少同系列用量，或 OpenRouter 请求超时。账单与行情仍可正常查看。"
+              action={<Button onClick={simulate} disabled={autoRunning}><RefreshCw size={15} />重试自动测算</Button>} />
+          ) : (
+            <EmptyState icon={<ShieldCheck size={26} />} title="连接管理 Key 后会自动测算" text="首次配置完成，路由建议会和其他页面一起自动出现，不需要手动点“开始试算”。"
+              action={<Button variant="primary" onClick={() => ctx.navigate("keys")}>去配置管理 Key</Button>} />
+          )}
           <div className="route-empty-steps">
-            <div><span>01</span><strong>读取真实用量</strong><p>当前预设模型与同系列 Token 结构</p></div>
+            <div><span>01</span><strong>自动读取真实用量</strong><p>当前预设模型与同系列 Token 结构</p></div>
             <ChevronLine />
-            <div><span>02</span><strong>算真实成本</strong><p>挂牌单价 × 你的缓存与输入输出结构</p></div>
+            <div><span>02</span><strong>自动计算真实成本</strong><p>挂牌单价 × 你的缓存与输入输出结构</p></div>
             <ChevronLine />
-            <div><span>03</span><strong>过规则再写回</strong><p>严格低价、健康、滞回与冷静期</p></div>
+            <div><span>03</span><strong>只在你确认后写回</strong><p>严格低价、健康、滞回与冷静期</p></div>
           </div>
         </section>
       ) : (
@@ -217,7 +232,7 @@ export function RoutingPage({ ctx }: { ctx: AppContext }) {
 
             <div className="routing-side">
               <section className="card">
-                <SectionTitle title="分叉与为什么没写回" sub="硬性原因 = 可申请写回；软性原因 = 触发滞回/限制" />
+                <SectionTitle title="判断依据与规则约束" sub="硬性原因 = 可申请写回；软性原因 = 触发滞回/限制" />
                 <div className="reason-list">
                   {(latest.hard_reasons || []).map((r: string, i: number) => <div className="reason-item hard" key={`h-${i}`}><span>硬性变化</span><strong>{r}</strong></div>)}
                   {(latest.soft_reasons || []).map((r: string, i: number) => <div className="reason-item soft" key={`s-${i}`}><span>未达门槛</span><strong>{r}</strong></div>)}

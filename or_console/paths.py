@@ -39,4 +39,7 @@ def static_dir() -> Path:
 
 def optimizer_path() -> Path:
     bundled = resource_root() / "bridge" / "route-optimizer.py"
-    return bundled if bundled.exists() else data_root() / "route-optimizer.py"
+    if bundled.exists():
+        return bundled
+    local = data_root() / "route-optimizer.py"
+    return local if local.exists() else resource_root() / "route-optimizer.py"

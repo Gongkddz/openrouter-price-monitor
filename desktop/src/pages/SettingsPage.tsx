@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight, CheckCircle2, CircleAlert, Download, ExternalLink, FolderOpen, Github, Info,
-  Monitor, Moon, RefreshCw, Rocket, ShieldCheck, Sparkles, Sun, SunMoon,
+  Monitor, Moon, RefreshCw, ShieldCheck, Sparkles, Sun, SunMoon,
 } from "lucide-react";
 import { get, openUrl, patch, post } from "../api";
 import { bytes, cleanError, dateTime, fullDateTime } from "../format";
 import type { AppContext, Theme } from "../types";
 import { Badge, Button, ErrorBanner, LoadingBlock, Notice, SectionTitle } from "../ui";
+import { LogoMark } from "../LogoMark";
 
 const REPO_URL = "https://github.com/Gongkddz/openrouter-price-monitor";
 
@@ -51,7 +52,7 @@ export function SettingsPage({ ctx }: { ctx: AppContext }) {
     try {
       await patch("/api/settings", { auto_refresh_minutes: minutes });
       await reloadStatus();
-      notify("success", `状态检查间隔已设为 ${minutes} 分钟。`);
+      notify("success", `自动刷新与测算间隔已设为 ${minutes} 分钟。`);
     } catch (err) { notify("error", cleanError(err)); }
     finally { setSavingRefresh(false); }
   };
@@ -60,7 +61,7 @@ export function SettingsPage({ ctx }: { ctx: AppContext }) {
     <div className="page-stack">
       <section className="update-hero">
         <div className="update-hero-main">
-          <div className="update-version-mark"><Rocket size={26} /></div>
+          <LogoMark size={52} />
           <div>
             <span className="eyebrow">OPEN SOURCE · GITHUB RELEASES</span>
             <h2>OR Console <em>v{status.version}</em></h2>
@@ -116,14 +117,14 @@ export function SettingsPage({ ctx }: { ctx: AppContext }) {
 
         <section className="card settings-card">
           <SectionTitle title="本地运行偏好" sub="只影响控制台窗口，不会修改系统计划任务。" />
-          <div className="setting-row"><div><strong>状态检查间隔</strong><span>窗口打开时，轮询汇率日期与连接状态；实际自动巡检仍由系统计划任务负责。</span></div><select value={refreshMinutes} disabled={savingRefresh} onChange={(e) => saveRefresh(Number(e.target.value))}>{[5, 15, 30, 60].map((m) => <option key={m} value={m}>{m} 分钟</option>)}</select></div>
+          <div className="setting-row"><div><strong>自动刷新与测算间隔</strong><span>窗口打开时，每隔这段时间自动刷新行情、账单和汇率，并静默重算路由建议；只读、不调用模型、不写回预设。</span></div><select value={refreshMinutes} disabled={savingRefresh} onChange={(e) => saveRefresh(Number(e.target.value))}>{[5, 15, 30, 60].map((m) => <option key={m} value={m}>{m} 分钟</option>)}</select></div>
           <div className="setting-row"><div><strong>本地数据目录</strong><span>配置、SQLite 历史库与下载的更新都在这里；凭据不在其中。</span></div><code className="path-code">{status.data_dir}</code></div>
           <div className="setting-row"><div><strong>管理凭据</strong><span>{status.credential?.configured ? `已连接 · ${status.credential.source_label}` : "尚未配置"}</span></div><Badge tone={status.credential?.configured ? "green" : "orange"}>{status.credential?.configured ? "正常" : "待配置"}</Badge></div>
         </section>
       </div>
 
       <section className="card about-card">
-        <div className="about-brand"><span className="brand-mark large"><Rocket size={22} /></span><div><strong>OR Console</strong><span>为你的 OpenRouter 预设巡检与优化而做的本地控制台</span></div></div>
+        <div className="about-brand"><LogoMark size={48} /><div><strong>OR Console</strong><span>为你的 OpenRouter 预设巡检与优化而做的本地控制台</span></div></div>
         <div className="about-points">
           <div><span><ShieldCheck size={17} /></span><strong>本地优先</strong><p>账单与历史只保存在本机 SQLite；凭据在 Windows 凭据管理器。没有云端账户。</p></div>
           <div><span><Info size={17} /></span><strong>透明算法</strong><p>路由计算仍由同一套可审计的 Python 优化器执行，报告与规则都能读、能回退。</p></div>
