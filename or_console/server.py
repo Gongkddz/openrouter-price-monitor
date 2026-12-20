@@ -226,7 +226,7 @@ def create_app(service: ConsoleService | None = None, token: str | None = None, 
 
     @app.post("/api/jobs")
     def submit_job(body: JobBody):
-        allowed = {"refresh-data", "sync-usage", "simulate-route", "apply-route", "refresh-fx"}
+        allowed = {"refresh-data", "sync-usage", "simulate-route", "apply-route", "refresh-fx", "download-update"}
         if body.kind not in allowed:
             raise HTTPException(400, "不支持的任务类型")
         try:

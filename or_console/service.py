@@ -1121,9 +1121,7 @@ class ConsoleService:
 
                 updater = Updater(REPO, __version__)
                 version = str(self.store.get_setting("update_expected_version", "") or "")
-                result = updater.download(version, lambda received, total: progress(
-                    f"正在下载更新：{received / 1_048_576:.1f} / {max(total, 1) / 1_048_576:.1f} MB"
-                ))
+                result = updater.download(version, progress)
             else:
                 raise ConsoleError("未知任务类型。")
             self.store.update_job(job_id, status="succeeded", finished_at=utc_now(), message="完成", result=result)

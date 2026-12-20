@@ -125,7 +125,7 @@ OR Console 把项目原有的巡检与路由优化能力带到图形界面：
 ### 校验下载
 
 ```powershell
-Get-FileHash .\OR-Console-1.0.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\OR-Console-1.0.1-windows-x64.zip -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -188,10 +188,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 
 ### 验证
 
-本仓库公开发布时按作者惯例**不包含测试文件**。本地验证覆盖 32 项测试，全部通过：
+本仓库公开发布时按作者惯例**不包含测试文件**。本地验证覆盖 34 项测试，全部通过：
 
 - 原有优化器回归 22 项：严格低价、同价精度、健康过滤、滞回、冷静期、模型跟随、版本重读、写回策略；
-- 控制台 10 项：管理 Key 验证与遮罩、调用 Key 明文不存储、分 Key 作用域、价格准入、规则校验不丢凭据、写回版本门槛、更新器校验、本地 API 令牌。
+- 控制台 12 项：管理 Key 验证与遮罩、调用 Key 明文不存储、分 Key 作用域、价格准入、规则校验不丢凭据、写回版本门槛、更新器校验、下载任务入口与进度回调、本地 API 令牌。
 
 另外执行了前端 `tsc --noEmit` + Vite 构建，并用真实只读账号做了 API 冒烟、浏览器逐页截图以及 PyInstaller 便携包首次刷新链路验证。
 
