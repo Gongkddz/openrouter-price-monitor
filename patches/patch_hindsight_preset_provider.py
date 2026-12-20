@@ -22,6 +22,10 @@ The plugin runs Hindsight from uv's cache (one snapshot per resolved install), s
 patches every cached copy it finds.  Keep this file and rerun it after a Hindsight update
 (uv cache pruning may drop patched copies and future installs will contain the old code).
 
+Permanent setup (2026-12-21): Hindsight now runs from the fixed local branch exported to
+C:\\hindsight-fixed, selected by "embedPackagePath" in ~/.hindsight/coding-agent.json.
+In that setup this script is only a fallback for uv-cache based runs.
+
 Usage:
     python patches/patch_hindsight_preset_provider.py [--cache DIR] [--dry-run]
 """
