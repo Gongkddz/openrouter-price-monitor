@@ -1,0 +1,33 @@
+# Local configuration and runtime state (never publish personal presets or history)
+/config.json
+/state/
+/secrets/
+/快照.md
+/变动记录.md
+/路由方案.md
+/task.xml
+*.bak-*
+
+# Local-only tests and research notes
+/tests/
+/docs/*.md
+/docs/DSH OpenRouter 供应商价格与能力 2026-12-04.md
+/docs/真实成本核算-2026-12-14.md
+/.tavily/
+
+# Isolated toolchains and build products
+/.venv/
+/desktop/node_modules/
+/desktop/dist/
+/build/
+/dist/
+/release/
+*.spec
+__pycache__/
+*.py[cod]
+
+# Working files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
