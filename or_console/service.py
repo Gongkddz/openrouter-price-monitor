@@ -41,6 +41,7 @@ DEFAULT_POLICY = {
     "min_improvement": 0.10,
     "max_writes_per_day": 2,
     "min_write_interval_hours": 6.0,
+    "max_providers": 5,
 }
 
 POLICY_RANGES = {
@@ -54,6 +55,7 @@ POLICY_RANGES = {
     "min_improvement": (0, 1),
     "max_writes_per_day": (0, 100),
     "min_write_interval_hours": (0, 744),
+    "max_providers": (0, 500),
 }
 
 USAGE_METRICS = [
@@ -266,6 +268,18 @@ class ConsoleService:
         out = dict(DEFAULT_POLICY)
         for key in DEFAULT_POLICY:
             if key in raw:
+                if key == "max_providers":
+                    value = raw[key]
+                    if isinstance(value, bool) or value is None:
+                        continue
+                    try:
+                        number = float(value)
+                    except (TypeError, ValueError):
+                        continue
+                    if number < 0 or number > 500 or not number.is_integer():
+                        continue
+                    out[key] = int(number)
+                    continue
                 try:
                     out[key] = type(DEFAULT_POLICY[key])(raw[key])
                 except (TypeError, ValueError):
@@ -371,7 +385,7 @@ class ConsoleService:
                     raise ConsoleError(f"规则 {key} 必须是数字。") from exc
                 if not lo <= value <= hi:
                     raise ConsoleError(f"规则 {key} 必须在 {lo}–{hi} 之间。")
-                if key in ("days", "min_requests", "max_writes_per_day", "profile_prior_tokens"):
+                if key in ("days", "min_requests", "max_writes_per_day", "profile_prior_tokens", "max_providers"):
                     if abs(value - int(value)) > 1e-9:
                         raise ConsoleError(f"规则 {key} 必须是整数。")
                     value = int(value)
@@ -995,6 +1009,14 @@ class ConsoleService:
                 e["selected"] = True
                 e["decision"] = "selected"
                 e["decision_reason"] = "健康且严格低于官方谷价，为同供应商成本最低端点"
+        # 与优化器共用同一条数量上限：默认只让成本最低的 5 家合格供应商进入预设。
+        max_providers = int(policy.get("max_providers", DEFAULT_POLICY["max_providers"]))
+        eligible_best = sorted((e for e in best.values() if e["selected"]), key=lambda x: x["cost"])
+        if max_providers > 0:
+            for e in eligible_best[max_providers:]:
+                e["selected"] = False
+                e["decision"] = "over_limit"
+                e["decision_reason"] = f"超出数量上限：仅保留成本最低的 {max_providers} 家合格供应商"
         entries.sort(key=lambda x: x["cost"])
         return {
             "model": market["model"],
@@ -1013,6 +1035,13 @@ class ConsoleService:
             "is_peak": bool(market.get("is_peak")),
             "policy": {k: policy[k] for k in ("days", "profile_hours", "profile_prior_tokens", "min_uptime")},
             "selected_count": sum(1 for e in entries if e["selected"]),
+            "provider_limit": {
+                "enabled": max_providers > 0,
+                "max_providers": max_providers,
+                "qualified_count": len(eligible_best),
+                "kept_count": min(len(eligible_best), max_providers) if max_providers > 0 else len(eligible_best),
+                "excluded_count": sum(1 for e in entries if e["decision"] == "over_limit"),
+            },
             "entries": entries,
             "warnings": warnings,
         }

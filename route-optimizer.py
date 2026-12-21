@@ -20,6 +20,10 @@
     更贵的 priority 档（如 Relace Prime）一起匹配进来。
   * 真实成本相同时优先精度高的端点（按 OpenRouter 的 quantization 标称位宽），
     避免同价把 unknown 或 fp4 排在 fp8 前面；价格更低的仍然优先。
+  * 供应商数量上限：默认只把真实成本最低的 5 家合格供应商写进 order / only；
+    可用 --max-providers N 或 config.json 的 policy.max_providers 自定义，
+    设为 0 表示不限制。超出上限的合格供应商只展示、不写入，因此后排名次
+    或更贵供应商的小幅变动不再触发预设更新；上限变化本身会立即生效。
   * 缓存命中率按供应商取近 --profile-hours 的实测值并先验收缩，不再把全局平均
     套给每家；健康检查除 5xx/uptime 外加入未完成率异常与 response_format 能力过滤。
   * 滞回：只在新旧顺序的每请求期望成本降幅达到 --min-improvement 且日节省超过
@@ -47,6 +51,20 @@ HERE = Path(os.environ.get("OR_CONSOLE_HOME") or Path(__file__).resolve().parent
 API = "https://openrouter.ai/api/v1"
 CFG = json.loads((HERE / "config.json").read_text(encoding="utf-8-sig"))
 STATE_PATH = HERE / "state" / "route-optimizer-history.json"
+DEFAULT_MAX_PROVIDERS = 5
+
+
+def normalize_max_providers(value) -> int:
+    """把配置值规范成非负整数；缺失、非法或负数回退默认 5，0 表示不限制。"""
+    if isinstance(value, bool) or value is None:
+        return DEFAULT_MAX_PROVIDERS
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_PROVIDERS
+    if isinstance(value, float) and not value.is_integer():
+        return DEFAULT_MAX_PROVIDERS
+    return number if number >= 0 else DEFAULT_MAX_PROVIDERS
 
 
 def key() -> str:
@@ -253,9 +271,12 @@ def read_write_history() -> list[dict]:
         return []
 
 
-def record_write(version, order: list[str]) -> None:
+def record_write(version, order: list[str], max_providers: int | None = None) -> None:
     hist = read_write_history()
-    hist.append({"at": datetime.now(timezone.utc).isoformat(), "version": version, "order": order})
+    item = {"at": datetime.now(timezone.utc).isoformat(), "version": version, "order": order}
+    if max_providers is not None:
+        item["max_providers"] = max_providers
+    hist.append(item)
     hist = hist[-50:]
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(hist, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -353,11 +374,15 @@ def _main_impl() -> None:
                     help="滞回：新排序的预计每请求成本降幅至少达到该比例才写回")
     ap.add_argument("--max-writes-per-day", type=int, default=int(policy_cfg.get("max_writes_per_day", 2)), help="滚动 24 小时内最多写几次预设")
     ap.add_argument("--min-write-interval-hours", type=float, default=float(policy_cfg.get("min_write_interval_hours", 6.0)), help="两次写回之间的最短间隔（小时）")
+    ap.add_argument("--max-providers", type=int, default=normalize_max_providers(policy_cfg.get("max_providers", DEFAULT_MAX_PROVIDERS)),
+                    help="预设最多保留几家供应商（默认 5；0 表示不限制）")
     ap.add_argument("--apply", action="store_true", help="真的写回预设（默认 dry-run）")
     ap.add_argument("--notify", action="store_true", help="弹可点击通知（点开报告）")
     ap.add_argument("--report", default=str(HERE / "路由方案.md"))
     ap.add_argument("--json-out", default="", help=argparse.SUPPRESS)
     args = ap.parse_args()
+    if args.max_providers < 0:
+        ap.error("--max-providers 不能是负数；0 表示不限制")
 
     preset_slug = str((CFG.get("preset") or {}).get("slug") or "").strip()
     if not preset_slug:
@@ -519,6 +544,17 @@ def _main_impl() -> None:
                 continue
         i += 1
 
+    # 合格供应商全部参与排序，但只有前 N 家进入预设（N=0 表示不限制）。
+    # 先截取再比较新旧顺序：超出上限的供应商即使名次互换，也不再产生新版本。
+    eligible_ranked = list(ranked)
+    if args.max_providers > 0:
+        kept_ranked = eligible_ranked[: args.max_providers]
+        limit_excluded = eligible_ranked[args.max_providers :]
+    else:
+        kept_ranked = eligible_ranked
+        limit_excluded = []
+    ranked = kept_ranked
+
     # order 写完整端点 tag，锁住我们按真实用量算出的端点。
     order = [e["tag"] for e in ranked]
 
@@ -535,9 +571,9 @@ def _main_impl() -> None:
     # 实质性判断：不是逐字比对，而是看这次变化值不值得新开一个版本。
     # 核心变化：用「按 order 逐家尝试的每请求期望成本」评估新旧顺序（含失败后降级的
     # 概率），而不是只看第一名；再叠加滞回（至少 min-improvement）与冷缓存启动成本。
-    by_tag = {e["tag"]: e for e in ranked}
+    by_tag = {e["tag"]: e for e in eligible_ranked}
     by_tag_all = {e["tag"]: e for e in eps}
-    new_best = cost(ranked[0]) if ranked else None
+    new_best = cost(eligible_ranked[0]) if eligible_ranked else None
 
     def success_rate(name: str) -> float:
         """近期成功完成率，下限 0.01；样本不足按 1.0 处理（不冤枉新端点）。"""
@@ -578,6 +614,13 @@ def _main_impl() -> None:
     # 旧首选已不在合格名单（健康/价格淘汰）：属于紧急切换，绕过滞回与冷静期。
     emergency = bool(prev) and prev[0] not in by_tag
     precision_fix = precision_tie_changed(prev, order, by_tag, cost)
+    # 从旧的「全部保留」迁移到数量上限（或下调/上调上限）属于策略迁移：
+    # 即使排序尾部只带来很小的期望成本变化，也必须让新上限真正生效。
+    trimmed_qualified = [tag for tag in prev if tag not in order and tag in by_tag]
+    hist_before = read_write_history()
+    last_limit = hist_before[-1].get("max_providers") if hist_before else None
+    limit_value_changed = last_limit is not None and last_limit != args.max_providers
+    limit_migration = bool(trimmed_qualified) or (limit_value_changed and order != prev)
 
     avg_prompt = u["prompt"] / max(u["req"], 1)
     primary_changed = bool(prev) and prev[0] != order[0]
@@ -597,8 +640,19 @@ def _main_impl() -> None:
         reasons.append("同价精度顺序变化")
     if emergency:
         reasons.append(f"旧首选 `{prev[0]}` 已不在合格名单")
+    if limit_migration:
+        if trimmed_qualified:
+            reasons.append(
+                f"供应商数量上限：仅保留成本最低的 {args.max_providers} 家"
+                f"（从 order 移除 {len(trimmed_qualified)} 家仍合格的供应商）"
+            )
+        else:
+            reasons.append(
+                "供应商数量上限调整："
+                + (f"仅保留成本最低的 {args.max_providers} 家" if args.max_providers else "不限制供应商数量")
+            )
     if order != prev:
-        if not policy_ok or emergency:
+        if not policy_ok or emergency or limit_migration:
             reasons.append("排序变化")
         elif gain_ok:
             reasons.append(
@@ -614,10 +668,10 @@ def _main_impl() -> None:
 
     # 冷静期 / 每日次数：只约束常规重排；策略迁移与紧急切换必须立即生效。
     blocked_reason = ""
-    if reasons and policy_ok and not emergency:
+    if reasons and policy_ok and not emergency and not limit_migration:
         now = datetime.now(timezone.utc)
         recent: list[datetime] = []
-        for item in read_write_history():
+        for item in hist_before:
             try:
                 t = datetime.fromisoformat(str(item.get("at")))
             except (ValueError, TypeError):
@@ -738,6 +792,14 @@ def _main_impl() -> None:
         "active_provider": active_provider,
         "desired_provider": desired_provider,
         "active_policy_text": active_policy,
+        "provider_limit": {
+            "enabled": args.max_providers > 0,
+            "max_providers": args.max_providers,
+            "qualified_count": len(eligible_ranked),
+            "kept_count": len(kept_ranked),
+            "excluded_count": len(limit_excluded),
+            "label": (f"仅保留成本最低的 {args.max_providers} 家" if args.max_providers > 0 else "不限制供应商数量"),
+        },
         "usage": {**u, "scope": u.get("scope") or ""},
         "official": {
             "tag": official_ep["tag"], "name": official_ep["name"], "quant": official_ep["quant"],
@@ -745,7 +807,11 @@ def _main_impl() -> None:
             "cost": off_cost, "per_request": off_cost / max(u["req"], 1), "source": official_source,
         } if official and off_cost is not None else None,
         "official_cost": off_cost,
-        "ranked": [_entry(e) for e in ranked],
+        "ranked": [_entry(e) for e in kept_ranked],
+        "limit_excluded": [
+            {**_entry(e, decision="over_limit", reason=f"超出数量上限：仅保留成本最低的 {args.max_providers} 家"), "eligible_rank": i}
+            for i, e in enumerate(limit_excluded, start=len(kept_ranked) + 1)
+        ],
         "excluded": [{"tag": tag, "reason": why} for tag, why in excluded],
         "price_excluded": [_entry(e, decision="not_cheaper", reason=official_delta(e))
                            for e in sorted(price_excluded, key=cost)],
@@ -770,6 +836,7 @@ def _main_impl() -> None:
             "min_requests": args.min_requests, "max_incomplete": args.max_incomplete,
             "min_improvement": args.min_improvement, "max_writes_per_day": args.max_writes_per_day,
             "min_write_interval_hours": args.min_write_interval_hours,
+            "max_providers": args.max_providers,
         },
         "incomplete_limit": incomplete_limit,
         "peer_median": peer_median,
@@ -785,7 +852,8 @@ def _main_impl() -> None:
         "# 路由方案（自动生成）",
         "",
         f"> {datetime.now().astimezone():%Y-%m-%d %H:%M:%S}　使用模型窗口 {args.days} 天　"
-        f"健康窗口 {args.health_hours} 小时　当前预设 v{cur['version']}　本次：{run_status}",
+        f"健康窗口 {args.health_hours} 小时　当前预设 v{cur['version']}　"
+        f"供应商上限：{('仅保留前 ' + str(args.max_providers) + ' 家') if args.max_providers else '不限制'}　本次：{run_status}",
         "",
         "## 1. 你的使用模型",
         "",
@@ -793,6 +861,9 @@ def _main_impl() -> None:
         f"- {last_write_line}",
         f"- 当前生效 order：`{active_order}`",
         f"- 当前策略：{active_policy}",
+        f"- 供应商数量规则：{('默认仅保留成本最低的 ' + str(args.max_providers) + ' 家合格供应商' if args.max_providers else '不限制，保留全部合格供应商')}；"
+        f"本次合格 {len(eligible_ranked)} 家，写入 {len(kept_ranked)} 家"
+        + (f"，超出上限 {len(limit_excluded)} 家（不写入 order / only）" if limit_excluded else ""),
         f"- 用量口径：{u['scope']}" + (f"（命中：{usage_models}）" if usage_models else ""),
         f"- 请求 {u['req']:,}　提示 {u['prompt']/1e6:.1f}M（缓存 {u['cached']/1e6:.1f}M，命中 **{u['hit']*100:.1f}%**）",
         f"- 未缓存输入 {u['unc']/1e6:.1f}M　输出 {u['comp']/1e6:.2f}M",
@@ -891,7 +962,23 @@ def _main_impl() -> None:
             f"{fmt_price(e['pin'] * fx)} | {fmt_price(e['pcache'] * fx)} | {fmt_price(e['pout'] * fx)} | "
             f"{per_req:.4f} | {total:.2f} | {compare} |"
         )
+    if limit_excluded:
+        lines += [
+            "",
+            f"### 合格但超出供应商数量上限（不进入 order / only）",
+            "",
+            f"当前规则为仅保留成本最低的 {args.max_providers} 家；以下供应商同样健康且严格低于官方谷价，"
+            "但排名在保留名额之外。它们只作展示，不计入写入名单，因此这里的名次互换不会触发预设更新。",
+            "",
+        ]
+        for i, e in enumerate(limit_excluded, start=len(kept_ranked) + 1):
+            lines.append(
+                f"- 第 {i} 名 `{e['tag']}`（{e['name']}，{e['quant']}）— {official_delta(e)}；"
+                f"每请求真实成本 ¥{cost(e) / max(u['req'], 1) * fx:.4f}，近{args.days}天 ¥{cost(e) * fx:.2f}"
+            )
     if official:
+        if limit_excluded:
+            lines.append("")
         off_per_req = off_cost / max(u["req"], 1) * fx
         lines.append(
             f"| **基准** | {official_ep['name']} 官方直连（空闲） | `{official_ep['tag']}` | {official_ep['quant']} | "
@@ -919,7 +1006,9 @@ def _main_impl() -> None:
     section4_title = "## 4. 当前生效的 provider 配置（本次未改动）" if same else "## 4. 方案对应的 provider 配置"
     lines += [
         "",
-        "`provider.order` 已按你的用量模型完整排序，OpenRouter 会按这个顺序尝试；`only` 用同一组",
+        ("`provider.order` 只保留成本最低的 " + str(args.max_providers) + " 家合格供应商并按你的用量模型排序；"
+         if args.max_providers > 0 else "`provider.order` 已按你的用量模型完整排序全部合格供应商；")
+        + "`only` 用同一组",
         "完整端点 tag 做硬白名单，`allow_fallbacks: false` 禁止名单外回退。不再写 `sort`（显式",
         "order 已经是唯一排序依据）和 `max_price`（按单项挂牌价封顶，无法表达真实用量成本）。",
         "",
@@ -1000,7 +1089,7 @@ def _main_impl() -> None:
     if json.dumps(got, sort_keys=True) != json.dumps(desired_provider, sort_keys=True):
         raise SystemExit(f"写回校验失败：读回的 provider 与期望不一致\n读回={json.dumps(got, ensure_ascii=False)}")
     try:
-        record_write(sv, order)
+        record_write(sv, order, args.max_providers)
     except OSError as exc:
         print(f"提示：写回成功但记录冷静期流水失败：{exc}", file=sys.stderr)
     payload.update({"run_status": "已写回", "applied": True, "new_version": sv, "written_version": sv,

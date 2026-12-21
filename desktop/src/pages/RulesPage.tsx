@@ -34,6 +34,7 @@ function parseRules(rules: any) {
       min_uptime: Number(rules.policy.min_uptime), min_requests: Number(rules.policy.min_requests),
       max_incomplete_pct: Number(rules.policy.max_incomplete) * 100, min_improvement_pct: Number(rules.policy.min_improvement) * 100,
       max_writes_per_day: Number(rules.policy.max_writes_per_day), min_write_interval_hours: Number(rules.policy.min_write_interval_hours),
+      max_providers: Number(rules.policy.max_providers ?? 5),
     },
   };
 }
@@ -48,6 +49,7 @@ function toPayload(state: any) {
       min_uptime: Number(p.min_uptime), min_requests: Number(p.min_requests),
       max_incomplete: Number(p.max_incomplete_pct) / 100, min_improvement: Number(p.min_improvement_pct) / 100,
       max_writes_per_day: Number(p.max_writes_per_day), min_write_interval_hours: Number(p.min_write_interval_hours),
+      max_providers: Number(p.max_providers),
     },
   };
 }
@@ -101,6 +103,13 @@ export function RulesPage({ ctx }: { ctx: AppContext }) {
       if (before.policy[field.key] !== after.policy[field.key]) {
         changes.push({ label: `路由策略 · ${field.label}`, before: before.policy[field.key], after: after.policy[field.key] });
       }
+    }
+    if (before.policy.max_providers !== after.policy.max_providers) {
+      changes.push({
+        label: "路由策略 · 预设供应商数量上限",
+        before: before.policy.max_providers === 0 ? "不限制" : `${before.policy.max_providers} 家`,
+        after: after.policy.max_providers === 0 ? "不限制" : `${after.policy.max_providers} 家`,
+      });
     }
     return changes;
   }, [rules, state]);
@@ -203,6 +212,34 @@ export function RulesPage({ ctx }: { ctx: AppContext }) {
       </section>
 
       <section className="card rules-card">
+        <SectionTitle title="预设里的供应商数量" sub="默认开启：只把成本最低的 5 家合格供应商写进预设；也可以关闭限制或自定义保留数量。" right={<Badge tone="blue">减少无意义更新</Badge>} />
+        <div className="provider-limit-options">
+          <button type="button" className={state.policy.max_providers > 0 ? "active" : ""} onClick={() => updatePolicy("max_providers", state.policy.max_providers > 0 ? state.policy.max_providers : 5)}>
+            <span className="limit-radio">{state.policy.max_providers > 0 && <span />}</span>
+            <div><strong>开启数量限制（推荐）</strong><p>只保留真实成本最低的 N 家健康供应商；第 N 名之后的名次互换、价格变动不再触发预设更新。</p></div>
+          </button>
+          <button type="button" className={state.policy.max_providers === 0 ? "active" : ""} onClick={() => updatePolicy("max_providers", 0)}>
+            <span className="limit-radio">{state.policy.max_providers === 0 && <span />}</span>
+            <div><strong>关闭限制 · 不限数量</strong><p>把所有健康且严格低于官方谷价的合格供应商都写进 <code>order / only</code>，与旧版本行为一致。</p></div>
+          </button>
+        </div>
+        {state.policy.max_providers > 0 ? (
+          <div className="provider-limit-count">
+            <Field label="保留供应商数量" hint="默认 5 家；前端按真实成本排序后只写入前 N 家。设为 0 等同于不限制。">
+              <div className="unit-input"><input type="number" min={1} max={500} step={1} value={state.policy.max_providers} onChange={(e) => updatePolicy("max_providers", Math.min(500, Math.max(1, Math.floor(Number(e.target.value) || 5))))} /><span>家</span></div>
+            </Field>
+            <div className="provider-limit-quick">
+              <span>常用值</span>
+              {[5, 10].map((n) => <button type="button" key={n} className={state.policy.max_providers === n ? "active" : ""} onClick={() => updatePolicy("max_providers", n)}>{n} 家{n === 5 ? " · 默认" : ""}</button>)}
+            </div>
+          </div>
+        ) : (
+          <p className="provider-limit-note">当前不限制数量：所有合格供应商都会进入预设，因此靠后供应商的名次变化也可能触发更新。</p>
+        )}
+        <p className="provider-limit-note">超出上限的供应商仍会出现在价格对比与路由页的“合格但超出上限”中，只是不会写入预设。本机 <code>更新预设.cmd</code> 与 OR Console 共用同一条规则。</p>
+      </section>
+
+      <section className="card rules-card">
         <SectionTitle title="路由优化策略" sub="以下参数直接传给现有 route-optimizer.py；默认值就是项目一直使用的安全阈值。" right={<Badge tone="blue">USD 计算，不受显示货币影响</Badge>} />
         <div className="policy-grid">
           {POLICY_FIELDS.map((field) => (
@@ -214,7 +251,7 @@ export function RulesPage({ ctx }: { ctx: AppContext }) {
         <div className="formula-box">
           <strong>固定公式与门槛（只读）</strong>
           <code>端点成本 = Prompt × (1 − 实测命中) × 输入价 + Prompt × 实测命中 × 缓存价 + 输出 × 输出价</code>
-          <p>缓存命中率按供应商实测、向全局命中率收缩。只有健康且成本严格低于官方谷价的同供应商最低端点可以进入 <code>order / only</code>，并设置 <code>allow_fallbacks=false</code>。常规重排还要越过滞回、冷启动与冷静期限制。</p>
+          <p>缓存命中率按供应商实测、向全局命中率收缩。只有健康且成本严格低于官方谷价的同供应商最低端点可以进入 <code>order / only</code>，并设置 <code>allow_fallbacks=false</code>；再按上面的供应商数量上限取成本最低的前 N 家。常规重排还要越过滞回、冷启动与冷静期限制。</p>
         </div>
       </section>
 

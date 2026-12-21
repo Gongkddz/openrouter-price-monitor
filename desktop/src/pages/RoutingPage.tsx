@@ -204,7 +204,7 @@ export function RoutingPage({ ctx }: { ctx: AppContext }) {
 
           <div className="routing-two-col">
             <section className="card order-card">
-              <SectionTitle title="推荐顺序" sub={`${tableEntries.length} 个合格端点 · 按真实成本、同价精度与滞回规则排序`} right={<Badge tone="blue">{latest.applied ? "已生效" : latest.same ? "当前仅推荐" : "待确认"}</Badge>} />
+              <SectionTitle title="推荐顺序" sub={`${tableEntries.length} 个入选端点${latest.provider_limit?.enabled ? ` · 从 ${latest.provider_limit?.qualified_count ?? tableEntries.length} 家合格供应商中按上限保留前 ${latest.provider_limit?.max_providers} 家` : " · 不限制供应商数量"}`} right={<Badge tone="blue">{latest.applied ? "已生效" : latest.same ? "当前仅推荐" : "待确认"}</Badge>} />
               <div className="order-list">
                 {tableEntries.map((e: any) => {
                   const move = !e.old_pos ? "new" : e.old_pos - e.new_pos;
@@ -244,6 +244,7 @@ export function RoutingPage({ ctx }: { ctx: AppContext }) {
                   <div><span>最低在线率</span><strong>{latest.limits?.min_uptime}%</strong></div>
                   <div><span>未完成率上限</span><strong>{pct(latest.limits?.max_incomplete, 0)}</strong></div>
                   <div><span>画像窗口</span><strong>{latest.limits?.profile_hours}h</strong></div>
+                  <div><span>供应商数量</span><strong>{latest.limits?.max_providers > 0 ? `最多 ${latest.limits.max_providers} 家` : "不限制"}</strong></div>
                 </div>
                 <button className="text-link" onClick={() => ctx.navigate("rules")}>在规则页调整这些参数 →</button>
               </section>
@@ -262,8 +263,12 @@ export function RoutingPage({ ctx }: { ctx: AppContext }) {
           </div>
 
           <section className="card">
-            <SectionTitle title="落选端点与原因" sub={`从 ${number(latest.ranked?.length + latest.excluded?.length + latest.price_excluded?.length + latest.alternates?.length)} 个候选端点筛到 ${latest.ranked?.length || 0} 个`} />
+            <SectionTitle title="落选端点与原因" sub={`从 ${number((latest.ranked?.length || 0) + (latest.limit_excluded?.length || 0) + (latest.excluded?.length || 0) + (latest.price_excluded?.length || 0) + (latest.alternates?.length || 0))} 个候选端点筛到 ${latest.ranked?.length || 0} 个入选`} />
             <div className="exclusion-grid">
+              <details className="reason-group" open={(latest.limit_excluded || []).length > 0 && (latest.limit_excluded || []).length <= 4}>
+                <summary><span className="exclude-dot blue" /><strong>合格但超出数量上限</strong><Badge tone="blue">{latest.limit_excluded?.length || 0}</Badge><ArrowDown size={14} /></summary>
+                <div className="reason-body">{(latest.limit_excluded || []).map((e: any) => <div key={e.tag}><code>{e.tag}</code><span>合格第 {e.eligible_rank} 名 · {e.reason}</span></div>)}{!(latest.limit_excluded || []).length && <p>{latest.provider_limit?.enabled ? `没有合格供应商超出前 ${latest.provider_limit?.max_providers} 家的上限。` : "当前不限制供应商数量。"}</p>}</div>
+              </details>
               <details className="reason-group" open={(latest.price_excluded || []).length > 0 && (latest.price_excluded || []).length <= 4}>
                 <summary><span className="exclude-dot orange" /><strong>未严格低于官方谷价</strong><Badge tone="orange">{latest.price_excluded?.length || 0}</Badge><ArrowDown size={14} /></summary>
                 <div className="reason-body">{(latest.price_excluded || []).map((e: any) => <div key={e.tag}><code>{e.tag}</code><span>{e.reason}</span></div>)}{!(latest.price_excluded || []).length && <p>没有因价格被排除的端点。</p>}</div>
@@ -318,7 +323,7 @@ function WritebackModal({ open, onClose, onConfirm, applying, error, result, lat
             <div><span>预设</span><strong>{presetSlug || latest?.preset_slug || "—"}</strong></div>
             <div><span>版本</span><strong>v{latest?.preset_version} → v{Number(latest?.preset_version || 0) + 1}</strong></div>
             <div><span>底层模型</span><strong>{latest?.target_model}</strong></div>
-            <div><span>端点数量</span><strong>{latest?.ranked?.length || 0} 个（全部严格低于官方谷价）</strong></div>
+            <div><span>写入端点数量</span><strong>{latest?.ranked?.length || 0} 个（{latest?.provider_limit?.enabled ? `上限 ${latest.provider_limit?.max_providers} 家，合格 ${latest.provider_limit?.qualified_count ?? latest?.ranked?.length} 家` : "不限制数量"}）</strong></div>
             <div><span>名单移除 / 新入选</span><strong>{changed} 个移除 · {(latest?.recommended_order || []).filter((tag: string) => !(latest?.previous_order || []).includes(tag)).length} 个新入选</strong></div>
             <div><span>优化范围</span><strong>全部可见 Key · 最近 {latest?.limits?.days || 7} 天</strong></div>
             <div><span>每请求期望成本</span><strong>{money(latest?.previous_expected_per_request, currency, rate, 5)} → {money(latest?.recommended_expected_per_request, currency, rate, 5)}</strong></div>

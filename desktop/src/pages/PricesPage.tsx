@@ -16,6 +16,7 @@ const decisionMeta: Record<string, { label: string; tone: any }> = {
   not_cheaper: { label: "未严格便宜", tone: "orange" },
   health: { label: "健康过滤", tone: "red" },
   not_cheapest: { label: "同供应商非最低", tone: "slate" },
+  over_limit: { label: "超出数量上限", tone: "blue" },
   no_baseline: { label: "缺少官方基准", tone: "neutral" },
 };
 
@@ -145,7 +146,7 @@ export function PricesPage({ ctx }: { ctx: AppContext }) {
 
       <div className="price-summary-strip">
         <div><span>官方空闲基准</span><strong>{money(data?.official_cost, currency, rate, 2)}</strong><small>按同一批真实用量折算 · {data?.official?.tag || "—"}</small></div>
-        <div><span>准入候选</span><strong>{data?.selected_count ?? "—"} <em>/ {data?.entries?.length || 0} 端点</em></strong><small>健康且严格低于官方谷价、同供应商成本最低</small></div>
+        <div><span>准入候选</span><strong>{data?.selected_count ?? "—"} <em>/ {data?.entries?.length || 0} 端点</em></strong><small>{data?.provider_limit?.enabled ? `健康且严格低价，按规则仅保留成本最低的 ${data.provider_limit.max_providers} 家` : "健康且严格低于官方谷价、同供应商成本最低；当前不限制数量"}</small></div>
         <div><span>用量结构</span><strong>{tokens(data?.usage?.prompt)} <em>输入</em> + {tokens(data?.usage?.comp)} <em>输出</em></strong><small>{data?.usage_scope} · {data?.policy?.days} 天 · 缓存 {pct(data?.global_hit)}</small></div>
         <div><span>汇率展示</span><strong>{currency === "CNY" ? `¥${rate.toFixed(4)}` : `$${Number(1).toFixed(2)}`} <em>/ USD</em></strong><small>CNY 为当前汇率折算，不改变准入计算</small></div>
       </div>
@@ -204,7 +205,7 @@ export function PricesPage({ ctx }: { ctx: AppContext }) {
           {!rows.length && <EmptyState title="没有符合条件的端点" text="试试清除搜索或切换判定筛选。" />}
         </div>
         <div className="table-footnote">
-          <span><CircleAlert size={13} /> 单价单位：{currency} / 百万 Tokens；“你的成本”是估算值，实际账单以 OpenRouter 为准。</span>
+          <span><CircleAlert size={13} /> 单价单位：{currency} / 百万 Tokens；“你的成本”是估算值，实际账单以 OpenRouter 为准。{data?.provider_limit?.enabled ? `合格 ${data.provider_limit.qualified_count} 家，按数量上限保留 ${data.provider_limit.kept_count} 家。` : "当前不限制供应商数量。"}</span>
           <span>{rows.length} / {data?.entries?.length || 0} 个端点 · 点击任意行查看完整参数</span>
         </div>
       </section>
