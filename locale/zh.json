@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OR Console",
+    "description": "把 OR Console 带进 DeepSeek Harness：在侧栏原生页面查看 OpenRouter 供应商真实成本排序、设置预设保留的供应商数量上限、试算并确认更新预设，并把 Management Key 保存到系统凭据库。需要 Windows x64；发行包内置本地 OR Console 运行时。试算与更新使用你的 Management Key，不调用任何模型推理。"
+  }
+}

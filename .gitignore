@@ -23,6 +23,8 @@
 /dist/
 /release/
 /updates/
+/runtime/
+/node_modules/
 *.spec
 __pycache__/
 *.py[cod]

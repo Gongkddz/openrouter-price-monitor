@@ -377,6 +377,8 @@ def _main_impl() -> None:
     ap.add_argument("--max-providers", type=int, default=normalize_max_providers(policy_cfg.get("max_providers", DEFAULT_MAX_PROVIDERS)),
                     help="预设最多保留几家供应商（默认 5；0 表示不限制）")
     ap.add_argument("--apply", action="store_true", help="真的写回预设（默认 dry-run）")
+    ap.add_argument("--expect-version", type=int, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--expect-model", default="", help=argparse.SUPPRESS)
     ap.add_argument("--notify", action="store_true", help="弹可点击通知（点开报告）")
     ap.add_argument("--report", default=str(HERE / "路由方案.md"))
     ap.add_argument("--json-out", default="", help=argparse.SUPPRESS)
@@ -399,6 +401,18 @@ def _main_impl() -> None:
     if not target_model:
         raise SystemExit("预设和 config.json 里都没有模型名，无法排序。")
     model_source = "预设 active 版本" if preset_model else "config.json 兜底"
+    # DSH 插件会先用只读试算取得用户确认的快照，再把版本/模型带进 --apply。
+    # 这样“试算后、确认前”远端被外部改过时不会按过期确认直接写成新版本。
+    if args.expect_version is not None and cur["version"] != args.expect_version:
+        raise SystemExit(
+            f"预设已从确认的 v{args.expect_version} 变为 v{cur['version']}；"
+            "为避免按过期确认写回，本次放弃，请重新试算。"
+        )
+    if args.expect_model and target_model != args.expect_model:
+        raise SystemExit(
+            f"预设模型已从确认的 {args.expect_model} 变为 {target_model}；"
+            "为避免按过期确认写回，本次放弃，请重新试算。"
+        )
 
     fx = fx_rate()
     family_prefix = str(CFG.get("familyPrefix") or "")

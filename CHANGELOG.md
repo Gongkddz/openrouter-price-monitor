@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.3.0 — 2026-12-22
+
+### OR Console 成为 DeepSeek Harness 原生插件（dsh-or-console）
+
+- 新增标准 DSH bundle：根 `package.json`、`cordis.patch.yml`、双语 `locale/*.json`、原创 `icon.svg` 与 `lib/` Host/Client 入口；DSH 左侧栏与主面板新增 **OR Console** 页面。
+- 原生页面可查看当前预设/模型/供应商数量，设置 `policy.max_providers`（默认 5 家，可填 1–500 或关闭为不限数量），运行只读试算，查看真实成本排序与“合格但超出上限”的端点，并在确认弹窗核对版本、模型与写入端点后更新预设。
+- 写回时把确认快照的预设版本与模型传给优化器，试算后远端被外部改动时自动拒绝并要求重新试算；确认弹窗有焦点圈定、Escape 关闭与关闭后焦点归还，刷新/保存/试算均有明确成功或失败反馈，数量输入采用字符串草稿避免退格跳值。
+- 页面内可保存/更换 OpenRouter Management Key：Host 通过临时文件交给 `OR-Console.exe --cli set-key` 验证后写入 Windows 凭据管理器；页面只显示遮罩，不记录、不返回完整密钥。
+- Host 桥接位于 `/api/dsh-or-console/*`，只接受经过 DSH `connection` admission 的同源 POST；Client 为原生 React 模块，使用 `--dsw-alias-*` 主题令牌，不使用 iframe，也不导入宿主 Client 包。
+- 新增无窗口 CLI：`OR-Console.exe --cli status|optimize|set-key --json-out <file>`；与桌面版、本机 cmd 共用 `route-optimizer.py` 和同一份 `config.json`。
+- 发布脚本新增 `dsh-or-console-<版本>.tgz`：含插件源码/元数据与清洗后的 `runtime/OR-Console/`，用户无需安装 Python；`SHA256SUMS.txt` 同时覆盖桌面 ZIP 与插件 TGZ。
+- 本机 `更新预设.cmd`、桌面版与 DSH 插件的供应商上限规则保持同一默认值 5 与同一 `0=不限制` 语义。
+
+### 项目文档
+
+- 新增 `AGENTS.md`：记录项目定位、文件地图、核心不变量、DSH 插件约定、常用命令、GitHub/Release/下载/更新约定、dsh-market 收录流程与“约定变更必须同步文档”的矩阵。
+- README 新增 DSH 插件安装与使用说明、架构与验证更新；版本号升至 1.3.0。
+
+### 验证
+
+- Python 测试 42 项、DSH 插件 Node 测试 5 项全部通过；桌面前端生产构建通过；PyInstaller 便携运行时与插件 TGZ 通过 `--cli` 冒烟与 DSH 实际安装验证。
+
 ## v1.2.0 — 2026-12-22
 
 ### 预设只保留最便宜的 5 家供应商（默认开启）

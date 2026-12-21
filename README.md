@@ -24,6 +24,7 @@ OpenRouter 的 `sort: price` 按挂牌输入价排序，并不等于按你的真
 
 OR Console 把项目原有的巡检与路由优化能力带到图形界面：
 
+- **DSH 插件 `dsh-or-console`**：把同一套 OR Console 试算、写回与供应商数量设置带进 DeepSeek Harness 的原生侧栏页面，并可通过 `dsh-market` 安装（见 [DSH 插件](#dsh-插件dsh-or-console)）；
 - **打开就有结论**：启动、刷新和窗口内定时更新都会自动拉取数据并运行只读试算；已有结果先显示，再在后台更新。只读账单与行情、不调用模型、不消耗 Token、不写回预设；**只有更新预设需要你确认**；
 - 看清钱花在哪里、哪些 Key / 模型 / 应用 / 供应商在消耗 Token；
 - 按真实用量结构比较每个端点，而不是只看一个挂牌单价；
@@ -131,11 +132,33 @@ OR Console 把项目原有的巡检与路由优化能力带到图形界面：
 ### 校验下载
 
 ```powershell
-Get-FileHash .\OR-Console-1.2.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\OR-Console-1.3.0-windows-x64.zip -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
 应用内“更新与设置”页也会检查 Release、下载包，并在 Release 提供 `SHA256SUMS.txt` 时自动比对 SHA-256。应用不会静默覆盖正在运行的版本；下载完成后请退出并解压新目录。
+
+### DSH 插件（dsh-or-console）
+
+同一仓库根目录同时是一个标准 DSH bundle（`package.json` → `dsh.bundle.patch` → `cordis.patch.yml`）。安装后在 DSH 左侧栏出现 **OR Console**，打开即可：
+
+- 查看当前预设、底层模型、合格/入选供应商与上次试算状态；
+- 设置预设里保留的供应商数量：默认 5 家，可自定义 1–500 或关闭为“不限数量”，保存到同一份 `config.json` 的 `policy.max_providers`；
+- 点击“试算”运行与原桌面版完全相同的 Python 优化器（只读），查看真实成本排序与“合格但超出上限”的端点；
+- 点击“审核并更新预设”，在确认弹窗中核对预设版本、模型、写入端点和上限后，才真正写回远端预设；
+- 查看/保存 Management Key（只保存到 Windows 凭据管理器，页面只显示遮罩）；以及打开 OR Console 桌面版。
+
+**安装方式（Windows x64）**
+
+- **通过 dsh-market / 插件市场**：在 DSH 的插件页或 `dsh-market` 搜索 **OR Console**（收录条目是 `Gongkddz/openrouter-price-monitor`，类别 `usage`）。市场会优先使用 Release 里的预构建 `dsh-or-console-<版本>.tgz`，无需本地构建或另装 Python。
+- **手动安装**：打开 DSH **插件 → 添加插件**，选择/输入本 Release 的 `dsh-or-console-1.3.0.tgz`（或本地目录的 `file:`/绝对路径），安装并启用。也可以在 DSH 终端执行 `dsh plugin add <tgz路径>`。
+- **从源码链接安装（开发）**：在 DSH 插件管理里安装本目录绝对路径；本地先用 `scripts/build-release.ps1` 生成 `dist/OR-Console/OR-Console.exe`，插件会自动使用 `dist/` 下的运行时。
+
+插件包内置清洗后的 Windows 运行时（`runtime/OR-Console/`），不要求系统安装 Python；不包含本机 `config.json`、`state/`、`secrets/` 或任何 Key。无运行时（例如只从源码 `github:` 安装而未先构建）时页面会提示安装完整 Release 包或桌面便携版。
+
+插件与桌面版共用同一凭据（Windows 凭据管理器服务 `openrouter-price-monitor.console`）和同一路由算法；插件通过 `OR-Console.exe --cli ... --json-out ...` 的无窗口模式调用 `or_console/cli.py`，结果只写入临时 JSON 文件后读取。插件的同源 HTTP 桥接只接受经过 DSH `connection` admission 的 POST 请求，不做跨站请求，也不向页面返回完整密钥。
+
+> 插件版面向 DSH `>=0.3.0-rc.3 <0.4.0-0`、Windows x64。`dsh-market` 的公共目录来自 `awesome-dsh-plugin` 的 `data/plugins/Gongkddz__openrouter-price-monitor.yml`，条目声明 `tarball` 指向本仓库 Release 的插件 TGZ。
 
 ## 数据与隐私
 
@@ -159,6 +182,7 @@ OR Console 没有遥测和云端账户。联网仅用于 OpenRouter 管理 / 公
 - `ignoredTags` 只影响巡检提醒，不排除优化器路由；图片能力与 C 角色阈值只用于巡检快照，不参与路由准入。
 - OpenRouter Analytics 对维度组合、时间粒度与保留范围有自身限制；不支持的交叉拆分不会用比例估算补齐。
 - V1 不提供本地代理、模型调用测试、预算控制、多账户、手动推翻优化器/滞回，也不在界面内启停 Windows 计划任务。创建、撤销 OpenRouter 上的 Key 请到官网。
+- DSH 插件同样只支持 Windows x64，页面提供核心的试算、确认写回、供应商数量与 Key 管理；完整图表/用量分析与账单历史仍在桌面版或 `dsh web` 的 OR Console 页面中使用。插件运行时错误会以页面提示显示，不会静默假装成功。
 - 当前验证构建仅面向 Windows x64。
 
 ## 从源码运行
@@ -191,14 +215,15 @@ cd ..
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
 
-产物在 `release/`：`OR-Console-<版本>-windows-x64.zip` 与 `SHA256SUMS.txt`。脚本会先构建前端、运行 PyInstaller，再把清洗过的 `config.example.json` 放入便携目录；不会把本机 `config.json`、`state/` 或凭据打进包里。
+产物在 `release/`：`OR-Console-<版本>-windows-x64.zip`、`dsh-or-console-<版本>.tgz` 与 `SHA256SUMS.txt`。脚本会先构建前端、运行 PyInstaller，再把清洗过的 `config.example.json` 放入便携目录，随后把根目录 DSH 插件文件与 `runtime/OR-Console/` 打进 TGZ；不会把本机 `config.json`、`state/` 或凭据打进任何包里。
 
 ### 验证
 
-本仓库公开发布时按作者惯例**不包含测试文件**。本地验证覆盖 41 项测试，全部通过：
+本仓库公开发布时按作者惯例**不包含测试文件**。本地验证覆盖 42 项 Python 测试与 5 项 DSH 插件 Node 测试，全部通过：
 
-- 优化器回归 26 项：严格低价、同价精度、健康过滤、滞回、冷静期、模型跟随、版本重读、写回策略，以及默认保留 5 家、旧长名单迁移、尾部换位不更新、自定义数量与 0 不限制；
+- 优化器回归 27 项：严格低价、同价精度、健康过滤、滞回、冷静期、模型跟随、版本重读、写回策略，以及默认保留 5 家、旧长名单迁移、尾部换位不更新、自定义数量与 0 不限制、确认快照版本/模型过期时拒绝写回；
 - 控制台 15 项：管理 Key 验证与遮罩、调用 Key 明文不存储、分 Key 作用域、价格准入与数量上限、规则校验不丢凭据、写回版本门槛、刷新任务自动只读试算、更新器校验、下载任务入口与进度回调、本地 API 令牌。
+- DSH 插件 5 项：`max_providers` 默认/非法值/0=不限制、配置摘要默认值、原子保存与备份、`OR_CONSOLE_HOME` 覆盖与模板初始化、桥接路由只接受已 admission 的同源 POST。
 
 另外执行了前端 `tsc --noEmit` + Vite 构建，并用真实只读账号做了零点击启动测算、缓存结果即时读取、API 冒烟、浏览器逐页截图以及 PyInstaller 便携包首次刷新链路验证。
 
@@ -226,6 +251,7 @@ desktop/                 React 19 + TypeScript + Vite + ECharts
   src/pages/             总览、用量、价格、路由、变动、Key、规则、更新设置
   src/Chart.tsx          ECharts 封装（浅色 / 深色）
 or_console/
+  cli.py                  DSH 插件/自动化使用的无窗口 JSON CLI（status / optimize / set-key）
   service.py             业务编排：用量、Key、规则、价格分析、任务
   api_client.py          只含管理路径的受限客户端；没有推理方法
   store.py               SQLite（WAL）历史库
@@ -236,6 +262,10 @@ or_console/
   updater.py             GitHub Releases 检查、下载、SHA-256
   server.py              FastAPI 本地服务（127.0.0.1 + 会话令牌）
   desktop.py             pywebview 桌面窗口
+lib/                     DSH 插件 Host（index/backend/bridge）与原生 Client 页面（client.js）
+package.json             根目录是 dsh-or-console 的 DSH bundle 清单（desktop/ 另有前端 package.json）
+cordis.patch.yml         DSH bundle 补丁：插入 openrouter-console 行
+locale/、icon.svg        DSH 插件双语元数据与原创图标
 route-optimizer.py       原有计算逻辑（现在支持 policy 配置段、结构化输出、共用锁）
 ```
 

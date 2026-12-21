@@ -1,0 +1,66 @@
+{
+  "name": "dsh-or-console",
+  "version": "1.3.0",
+  "description": "OR Console for DeepSeek Harness: inspect true-cost OpenRouter provider rankings, set the preset provider limit, simulate and confirm preset updates, and manage the Management Key from a native DSH sidebar page.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib/",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "config.example.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "runtime/"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "openrouter",
+    "or-console",
+    "preset",
+    "usage",
+    "billing"
+  ],
+  "author": "Gongkddz",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Gongkddz/openrouter-price-monitor.git"
+  },
+  "homepage": "https://github.com/Gongkddz/openrouter-price-monitor#readme",
+  "bugs": {
+    "url": "https://github.com/Gongkddz/openrouter-price-monitor/issues"
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.3.0-rc.3 <0.4.0-0"
+  },
+  "os": [
+    "win32"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

@@ -47,7 +47,32 @@ if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Compress-Archive -Path (Join-Path $portable '*') -DestinationPath $zip -CompressionLevel Optimal
 
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $name" | Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Encoding ascii
+
+# DSH plugin package: root JS bundle + original icon/config + the cleaned
+# Windows runtime. The runtime is attached only in the release tarball and is
+# never committed to git (runtime/ is ignored).
+$pluginVersion = (& $python -c "import json; print(json.load(open('package.json', encoding='utf-8'))['version'])").Trim()
+if ($LASTEXITCODE -ne 0 -or -not $pluginVersion) { throw 'Could not read DSH plugin version from package.json.' }
+$staging = Join-Path $root 'build\dsh-or-console-package'
+if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+$pluginDir = Join-Path $staging 'package'
+$runtimeDir = Join-Path $pluginDir 'runtime'
+New-Item -ItemType Directory -Path $runtimeDir -Force | Out-Null
+foreach ($file in @('package.json', 'cordis.patch.yml', 'icon.svg', 'config.example.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md')) {
+  Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $pluginDir $file) -Force
+}
+Copy-Item -LiteralPath (Join-Path $root 'lib') -Destination (Join-Path $pluginDir 'lib') -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $root 'locale') -Destination (Join-Path $pluginDir 'locale') -Recurse -Force
+Copy-Item -LiteralPath $portable -Destination (Join-Path $runtimeDir 'OR-Console') -Recurse -Force
+$pluginName = "dsh-or-console-$pluginVersion.tgz"
+$pluginTar = Join-Path $release $pluginName
+if (Test-Path -LiteralPath $pluginTar) { Remove-Item -LiteralPath $pluginTar -Force }
+& tar.exe -czf $pluginTar -C $staging package
+if ($LASTEXITCODE -ne 0) { throw 'DSH plugin tarball build failed.' }
+$pluginHash = (Get-FileHash -LiteralPath $pluginTar -Algorithm SHA256).Hash.ToLowerInvariant()
+@("$hash  $name", "$pluginHash  $pluginName") | Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Encoding ascii
 
 Write-Host "Built $zip" -ForegroundColor Green
 Write-Host "SHA256 $hash"
+Write-Host "Built $pluginTar" -ForegroundColor Green
+Write-Host "SHA256 $pluginHash"

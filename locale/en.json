@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OR Console",
+    "description": "Brings OR Console into DeepSeek Harness from the sidebar: inspect true-cost OpenRouter provider rankings, set how many providers the preset keeps, simulate and confirm preset updates, and save the Management Key in the OS vault. Requires Windows x64; the release package bundles the local OR Console runtime. Simulation and updates use your Management Key, and no model inference calls are made."
+  }
+}

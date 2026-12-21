@@ -1,0 +1,5 @@
+# dsh-or-console — native DSH page for the local OR Console optimizer.
+# The DSH sidebar item and main panel both use the plugin id `dsh-or-console`.
+- insert:
+    - id: openrouter-console
+      name: dsh-or-console

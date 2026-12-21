@@ -38,11 +38,14 @@ def run_optimizer(extra_args: list[str] | None = None) -> dict:
                     runpy.run_path(str(optimizer_path()), run_name="__main__")
             except SystemExit as exc:
                 nonlocal code
-                code = int(exc.code or 0) if isinstance(exc.code, (int, type(None))) else 1
-                if code not in (0, 2):
-                    # argparse uses 2, but optimizer's successful write also uses 2.
-                    if not json_path.exists():
-                        pass
+                if isinstance(exc.code, str):
+                    # Optimizer uses SystemExit("说明") for safety refusals
+                    # (stale snapshot, missing official price, read-back
+                    # mismatch). Preserve that explanation for the UI/CLI.
+                    stderr.write(exc.code)
+                    code = 1
+                else:
+                    code = int(exc.code or 0) if isinstance(exc.code, (int, type(None))) else 1
             finally:
                 sys.argv = old_argv
                 if old_home is None:
