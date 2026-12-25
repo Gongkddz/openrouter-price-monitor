@@ -22,6 +22,7 @@
 | `or_console/optimizer_bridge.py` | 在进程内运行 `route-optimizer.py` 并返回结构化 JSON | 是 |
 | `or_console/paths.py` | 数据目录解析：`OR_CONSOLE_HOME` → 冻结后的 EXE 目录 → 源码根 | 是 |
 | `or_console/credentials.py` | Windows 凭据管理器（`openrouter-price-monitor.console`）与旧 Key 文件回退 | 是 |
+| `or_console/net.py` | IPv4 优先的 `getaddrinfo` 重排（规避 IPv6 假连通时 TLS 握手卡死）；`OR_CONSOLE_IPV4_FIRST=0` 可关闭 | 是 |
 | `desktop/` | 桌面版 React 19 + TypeScript + Vite + ECharts 前端；`src/pages/` 为页面 | 是（源码） |
 | `lib/index.js` | DSH 插件 Host 入口：向 `webServer` 注册同源桥接路由 | 是 |
 | `lib/backend.js` | DSH Host 侧的运行时定位、配置原子保存、EXE CLI 调用、启动桌面版 | 是 |
@@ -45,6 +46,7 @@
 - 修改任何规则字段，必须同时更新：`route-optimizer.py`（argparse/默认值/报告/JSON）、`or_console/service.py`（`DEFAULT_POLICY`、`POLICY_RANGES`、保存校验）、`desktop/src/pages/RulesPage.tsx`、`config.example.json`、`tests/`、`README.md`、`CHANGELOG.md`。当前设置字段 `max_providers` 还必须在 `lib/backend.js` 的校验与 `lib/client.js` 表单中保持一致。
 - 写回前必须重新读取预设版本与模型，写后读回校验；不要绕过 `route-optimizer.py` 直接 POST 预设。DSH 插件确认写回时把试算快照的版本/模型通过 `--expect-version` / `--expect-model` 传给优化器；快照过期时优化器必须在计算/写回前拒绝，用户需重新试算。
 - **凭据只见于本机**：管理 Key 在 Windows 凭据管理器或旧 `secrets/` 文件；DSH 插件只在 Host 进程内把 Key 写入临时文件交给 `OR-Console.exe --cli set-key` 后立即删除，页面只显示遮罩，不写日志、不返回到 JSON。
+- **联网解析统一 IPv4 优先**：任何入口导入 `or_console` 即安装 `net.install_ipv4_preference()`，`route-optimizer.py` 顶层也显式调用一次（系统 Python 直接运行时同样生效）。不要移除：本机 Clash TUN 只接管 IPv4，`openrouter.ai` 的 IPv6 地址会 TCP 连上但 TLS 握手卡满 60 秒，`urllib` 不会回退 IPv4。排查本机网络问题时先用 `OR_CONSOLE_IPV4_FIRST=0` 对照。
 
 ## 4. DSH 插件约定（`dsh-or-console`）
 
@@ -90,7 +92,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\update-preset.ps1 -DryRun
 ## 6. 版本、GitHub、下载与更新约定
 
 - 仓库：<https://github.com/Gongkddz/openrouter-price-monitor>；公开分支 `main`（旧 CLI 历史保留在 `master`）。发布前确认 `git status` 干净，不要提交 `config.json`、`state/`、`secrets/`、`release/`、`dist/`、`runtime/`、测试或本机路径。
-- 版本号必须同步：`or_console/__init__.py`、`pyproject.toml`、根 `package.json`、`desktop/package.json`、`desktop/package-lock.json`、`lib/client.js` 页脚、`README.md` 的校验示例与 `CHANGELOG.md`。当前最新版本为 `v1.3.0`（2026-12-22），发布形式为 tag `vX.Y.Z`。
+- 版本号必须同步：`or_console/__init__.py`、`pyproject.toml`、根 `package.json`、`desktop/package.json`、`desktop/package-lock.json`、`lib/client.js` 页脚、`README.md` 的校验示例与 `CHANGELOG.md`。当前最新版本为 `v1.3.1`（2026-12-26），发布形式为 tag `vX.Y.Z`。
 - 发版步骤：改版本与 `CHANGELOG` → 跑测试/前端构建 → `scripts/build-release.ps1` → 核对 ZIP/TGZ 内容、`SHA256SUMS.txt` 两行 SHA-256 → `git add` 明确文件并提交 → `git tag -a vX.Y.Z` → `git push origin main` 与 tag → `gh release create vX.Y.Z <ZIP> <TGZ> release/SHA256SUMS.txt --verify-tag --title "OR Console vX.Y.Z" --notes-file <notes>`（用户已明确要求发布时直接正式发布，不创建草稿）。
 - Release 必须包含：`OR-Console-<版本>-windows-x64.zip`、`dsh-or-console-<版本>.tgz`、`SHA256SUMS.txt`（`<hash>  <filename>` 两行，覆盖两者且不含自身）。便携 ZIP 与插件 TGZ 里的 `runtime/OR-Console/` 必须是清洗后的构建，不能带本机 `config.json`、`state/`、`secrets/`、`updates/`。
 - 下载/更新入口：桌面版 `or_console/updater.py` 读 GitHub `releases/latest`，按 `SHA256SUMS.txt` 校验下载的 ZIP；`v1.2.0` 起桌面端会提示升级到更高版本。发布后必须用旧版本 `Updater(current="<上一版>")` 实测 `check()` 发现新版本、`download()` 校验通过（或至少核对 release 附件与校验清单）。

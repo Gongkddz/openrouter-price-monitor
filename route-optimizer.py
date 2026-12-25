@@ -47,6 +47,15 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# IPv4 优先解析：本机 IPv6 可能 TCP 能连但 TLS 握手卡死，urllib 不会回退 IPv4，
+# 最终报 handshake timed out。脚本被“更新预设.cmd”直接用系统 Python 运行时也要生效。
+try:
+    from or_console.net import install_ipv4_preference
+
+    install_ipv4_preference()
+except ImportError:
+    pass
+
 HERE = Path(os.environ.get("OR_CONSOLE_HOME") or Path(__file__).resolve().parent).resolve()
 API = "https://openrouter.ai/api/v1"
 CFG = json.loads((HERE / "config.json").read_text(encoding="utf-8-sig"))

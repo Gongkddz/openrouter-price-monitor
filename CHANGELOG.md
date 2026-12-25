@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.3.1 — 2026-12-26
+
+### 修复：TLS 握手超时导致试算与更新预设失败
+
+- 根因：本机 Clash Verge TUN 只接管 IPv4，而 `openrouter.ai` 同时下发 AAAA 记录并排在 IPv4 前面；IPv6 地址 TCP 能连上但 TLS 握手挂住，CPython `urllib` 不会在该超时后回退到 IPv4，最终报 `The handshake operation timed out`（试算/更新均失败，curl 因 Happy Eyeballs 反而正常）。
+- 新增 `or_console/net.py`：包导入时统一把 `socket.getaddrinfo` 的结果重排为 IPv4 在前、IPv6 仍保留为纯 IPv6 主机或 IPv4 全失败时的回退；可用 `OR_CONSOLE_IPV4_FIRST=0` 关闭。`route-optimizer.py` 顶层同样显式安装，保证本机 `更新预设.cmd` 用系统 Python 直接运行时也生效。
+- 实测同一台机器：修复前 `urllib` 请求 `openrouter.ai` 需 24.7 秒或 60 秒握手超时，修复后 0.66–0.85 秒返回 HTTP 200；真实只读试算退出码 0。
+- 新增 7 项网络健壮性单元测试；版本号升至 1.3.1（桌面端、DSH 插件与 CLI 共用版本）。
+
+### 验证
+
+- Python 测试 49 项、DSH 插件 Node 测试全部通过；`update-preset.ps1 -DryRun` 真实只读试算成功，未写回远端预设；重建 PyInstaller 运行时与插件 TGZ。
+
 ## v1.3.0 — 2026-12-22
 
 ### OR Console 成为 DeepSeek Harness 原生插件（dsh-or-console）

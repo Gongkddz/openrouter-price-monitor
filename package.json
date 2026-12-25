@@ -1,6 +1,6 @@
 {
   "name": "dsh-or-console",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "OR Console for DeepSeek Harness: inspect true-cost OpenRouter provider rankings, set the preset provider limit, simulate and confirm preset updates, and manage the Management Key from a native DSH sidebar page.",
   "type": "module",
   "main": "lib/index.js",
