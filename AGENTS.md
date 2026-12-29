@@ -50,7 +50,7 @@
 
 ## 4. DSH 插件约定（`dsh-or-console`）
 
-- 根 `package.json` 必须保持 `dsh.bundle.patch = ./cordis.patch.yml`；**只有 `dsh.client` 不能安装**。当前 `engines.dsh` 以实际运行版为准：`>=0.3.0-rc.3 <0.4.0-0`；`os` 为 `win32`。
+- 根 `package.json` 必须保持 `dsh.bundle.patch = ./cordis.patch.yml`；**只有 `dsh.client` 不能安装**。当前 `engines.dsh` 以实际运行版为准：`>=0.3.0-rc.3 <0.4.0-0 || ^0.4.0-rc.2`；`os` 为 `win32`。
 - `cordis.patch.yml` 的 row id 为 `openrouter-console`，module 名为 `dsh-or-console`。Client 的 `plugins.row.config` key 是 `dsh-or-console#openrouter-console`，`plugins.bundle.config` / `main` / `sidebar.panellist` id 是 `dsh-or-console`。
 - Host 路由统一在 `/api/dsh-or-console/*`，只接受 POST、同源（`Origin.host == Host` 且非 `sec-fetch-site: cross-site`）并通过 DSH `connection` admission；不要改成无鉴权的本地端口服务。
 - Client 通过 `window.__ModuleLoader__.load({ id: "dsh-or-console", factory(require) {...} })` 注册，React 由宿主的 `require("react")` 提供；**不要 import 宿主 Client 包**（如 `@deepseek-ai/dsh-client-ui-primitives`），不要注入 iframe，不要替换 `document.body`。样式使用 `--dsw-alias-*` 主题令牌并保留深色/浅色兼容。

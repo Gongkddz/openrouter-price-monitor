@@ -158,7 +158,7 @@ Get-Content .\SHA256SUMS.txt
 
 插件与桌面版共用同一凭据（Windows 凭据管理器服务 `openrouter-price-monitor.console`）和同一路由算法；插件通过 `OR-Console.exe --cli ... --json-out ...` 的无窗口模式调用 `or_console/cli.py`，结果只写入临时 JSON 文件后读取。插件的同源 HTTP 桥接只接受经过 DSH `connection` admission 的 POST 请求，不做跨站请求，也不向页面返回完整密钥。
 
-> 插件版面向 DSH `>=0.3.0-rc.3 <0.4.0-0`、Windows x64。`dsh-market` 的公共目录来自 `awesome-dsh-plugin` 的 `data/plugins/Gongkddz__openrouter-price-monitor.yml`，条目声明 `tarball` 指向本仓库 Release 的插件 TGZ。
+> 插件版面向 DSH `>=0.3.0-rc.3 <0.4.0-0 || ^0.4.0-rc.2`、Windows x64。`dsh-market` 的公共目录来自 `awesome-dsh-plugin` 的 `data/plugins/Gongkddz__openrouter-price-monitor.yml`，条目声明 `tarball` 指向本仓库 Release 的插件 TGZ。
 
 ## 数据与隐私
 
