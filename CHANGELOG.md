@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.3.2 — 2026-12-30
+
+### 兼容性：支持 DSH 0.4.0-rc.2
+
+- 根 `package.json` 的 `engines.dsh` 更新为 `>=0.3.0-rc.3 <0.4.0-0 || ^0.4.0-rc.2`：保留 DSH 0.3 的既有支持，并接受当前官方 DSH `0.4.0-rc.2`。旧范围的上限会拒绝 `rc.2`，导致插件被 DSH 在加载前停用。
+- DSH `0.4.0-rc.1 → rc.2` 的官方变更只涉及 POSIX 新文本文件权限（`0600 → 0644`），不涉及本插件的 Windows 运行路径或宿主 API；本版没有更改路由算法、页面交互、预设写回保护或凭据处理。
+- 桌面端、CLI 与 DSH 插件继续共用同一版本号；同步更新版本引用、README、AGENTS 与发布说明，并重建便携 ZIP 和携带清洗运行时的插件 TGZ，使发布包内的版本元数据一致。
+
+### 验证
+
+- 重新构建桌面前端（TypeScript 类型检查 + Vite production build）与 PyInstaller 便携运行时，重新生成 ZIP、插件 TGZ 与 `SHA256SUMS.txt`。
+- DSH 插件 Node 测试 5/5 通过；Python 控制台、模型跟随与网络健壮性测试全部通过。
+- 核对 ZIP/TGZ 不含 `config.json`、`state/`、`secrets/`、`tests/` 等本机或非发布内容；下载 GitHub Release 附件复核 SHA-256；用上一版 `Updater(current="1.3.1")` 验证能发现 `1.3.2` 并下载校验新 ZIP。
+- 本版未改业务逻辑，未对线上 OpenRouter 预设执行写回。
+
 ## v1.3.1 — 2026-12-26
 
 ### 修复：TLS 握手超时导致试算与更新预设失败

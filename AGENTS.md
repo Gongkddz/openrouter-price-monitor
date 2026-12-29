@@ -92,7 +92,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\update-preset.ps1 -DryRun
 ## 6. 版本、GitHub、下载与更新约定
 
 - 仓库：<https://github.com/Gongkddz/openrouter-price-monitor>；公开分支 `main`（旧 CLI 历史保留在 `master`）。发布前确认 `git status` 干净，不要提交 `config.json`、`state/`、`secrets/`、`release/`、`dist/`、`runtime/`、测试或本机路径。
-- 版本号必须同步：`or_console/__init__.py`、`pyproject.toml`、根 `package.json`、`desktop/package.json`、`desktop/package-lock.json`、`lib/client.js` 页脚、`README.md` 的校验示例与 `CHANGELOG.md`。当前最新版本为 `v1.3.1`（2026-12-26），发布形式为 tag `vX.Y.Z`。
+- 版本号必须同步：`or_console/__init__.py`、`pyproject.toml`、根 `package.json`、`desktop/package.json`、`desktop/package-lock.json`、`lib/client.js` 页脚、`README.md` 的校验示例与 `CHANGELOG.md`。当前最新版本为 `v1.3.2`（2026-12-30），发布形式为 tag `vX.Y.Z`。
 - 发版步骤：改版本与 `CHANGELOG` → 跑测试/前端构建 → `scripts/build-release.ps1` → 核对 ZIP/TGZ 内容、`SHA256SUMS.txt` 两行 SHA-256 → `git add` 明确文件并提交 → `git tag -a vX.Y.Z` → `git push origin main` 与 tag → `gh release create vX.Y.Z <ZIP> <TGZ> release/SHA256SUMS.txt --verify-tag --title "OR Console vX.Y.Z" --notes-file <notes>`（用户已明确要求发布时直接正式发布，不创建草稿）。
 - Release 必须包含：`OR-Console-<版本>-windows-x64.zip`、`dsh-or-console-<版本>.tgz`、`SHA256SUMS.txt`（`<hash>  <filename>` 两行，覆盖两者且不含自身）。便携 ZIP 与插件 TGZ 里的 `runtime/OR-Console/` 必须是清洗后的构建，不能带本机 `config.json`、`state/`、`secrets/`、`updates/`。
 - 下载/更新入口：桌面版 `or_console/updater.py` 读 GitHub `releases/latest`，按 `SHA256SUMS.txt` 校验下载的 ZIP；`v1.2.0` 起桌面端会提示升级到更高版本。发布后必须用旧版本 `Updater(current="<上一版>")` 实测 `check()` 发现新版本、`download()` 校验通过（或至少核对 release 附件与校验清单）。
