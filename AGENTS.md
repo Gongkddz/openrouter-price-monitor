@@ -50,7 +50,7 @@
 
 ## 4. DSH 插件约定（`dsh-or-console`）
 
-- 根 `package.json` 必须保持 `dsh.bundle.patch = ./cordis.patch.yml`；**只有 `dsh.client` 不能安装**。当前 `engines.dsh` 以实际运行版为准：`>=0.3.0-rc.3 <0.4.0-0 || ^0.4.0-rc.2`；`os` 为 `win32`。
+- 根 `package.json` 必须保持 `dsh.bundle.patch = ./cordis.patch.yml`；**只有 `dsh.client` 不能安装**。当前 `engines.dsh` 以实际运行版为准：`>=0.3.0-rc.3`（只设下界，不设上界）；`os` 为 `win32`。
 - `cordis.patch.yml` 的 row id 为 `openrouter-console`，module 名为 `dsh-or-console`。Client 的 `plugins.row.config` key 是 `dsh-or-console#openrouter-console`，`plugins.bundle.config` / `main` / `sidebar.panellist` id 是 `dsh-or-console`。
 - Host 路由统一在 `/api/dsh-or-console/*`，只接受 POST、同源（`Origin.host == Host` 且非 `sec-fetch-site: cross-site`）并通过 DSH `connection` admission；不要改成无鉴权的本地端口服务。
 - Client 通过 `window.__ModuleLoader__.load({ id: "dsh-or-console", factory(require) {...} })` 注册，React 由宿主的 `require("react")` 提供；**不要 import 宿主 Client 包**（如 `@deepseek-ai/dsh-client-ui-primitives`），不要注入 iframe，不要替换 `document.body`。样式使用 `--dsw-alias-*` 主题令牌并保留深色/浅色兼容。
@@ -92,7 +92,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\update-preset.ps1 -DryRun
 ## 6. 版本、GitHub、下载与更新约定
 
 - 仓库：<https://github.com/Gongkddz/openrouter-price-monitor>；公开分支 `main`（旧 CLI 历史保留在 `master`）。发布前确认 `git status` 干净，不要提交 `config.json`、`state/`、`secrets/`、`release/`、`dist/`、`runtime/`、测试或本机路径。
-- 版本号必须同步：`or_console/__init__.py`、`pyproject.toml`、根 `package.json`、`desktop/package.json`、`desktop/package-lock.json`、`lib/client.js` 页脚、`README.md` 的校验示例与 `CHANGELOG.md`。当前最新版本为 `v1.3.2`（2026-12-30），发布形式为 tag `vX.Y.Z`。
+- 版本号必须同步：`or_console/__init__.py`、`pyproject.toml`、根 `package.json`、`desktop/package.json`、`desktop/package-lock.json`、`lib/client.js` 页脚、`README.md` 的校验示例与 `CHANGELOG.md`。当前最新版本为 `v1.3.3`（2026-12-31），发布形式为 tag `vX.Y.Z`。
 - 发版步骤：改版本与 `CHANGELOG` → 跑测试/前端构建 → `scripts/build-release.ps1` → 核对 ZIP/TGZ 内容、`SHA256SUMS.txt` 两行 SHA-256 → `git add` 明确文件并提交 → `git tag -a vX.Y.Z` → `git push origin main` 与 tag → `gh release create vX.Y.Z <ZIP> <TGZ> release/SHA256SUMS.txt --verify-tag --title "OR Console vX.Y.Z" --notes-file <notes>`（用户已明确要求发布时直接正式发布，不创建草稿）。
 - Release 必须包含：`OR-Console-<版本>-windows-x64.zip`、`dsh-or-console-<版本>.tgz`、`SHA256SUMS.txt`（`<hash>  <filename>` 两行，覆盖两者且不含自身）。便携 ZIP 与插件 TGZ 里的 `runtime/OR-Console/` 必须是清洗后的构建，不能带本机 `config.json`、`state/`、`secrets/`、`updates/`。
 - 下载/更新入口：桌面版 `or_console/updater.py` 读 GitHub `releases/latest`，按 `SHA256SUMS.txt` 校验下载的 ZIP；`v1.2.0` 起桌面端会提示升级到更高版本。发布后必须用旧版本 `Updater(current="<上一版>")` 实测 `check()` 发现新版本、`download()` 校验通过（或至少核对 release 附件与校验清单）。

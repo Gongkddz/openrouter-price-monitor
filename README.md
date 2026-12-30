@@ -132,7 +132,7 @@ OR Console 把项目原有的巡检与路由优化能力带到图形界面：
 ### 校验下载
 
 ```powershell
-Get-FileHash .\OR-Console-1.3.2-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\OR-Console-1.3.3-windows-x64.zip -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -151,14 +151,14 @@ Get-Content .\SHA256SUMS.txt
 **安装方式（Windows x64）**
 
 - **通过 dsh-market / 插件市场**：在 DSH 的插件页或 `dsh-market` 搜索 **OR Console**（收录条目是 `Gongkddz/openrouter-price-monitor`，类别 `usage`）。市场会优先使用 Release 里的预构建 `dsh-or-console-<版本>.tgz`，无需本地构建或另装 Python。
-- **手动安装**：打开 DSH **插件 → 添加插件**，选择/输入本 Release 的 `dsh-or-console-1.3.2.tgz`（或本地目录的 `file:`/绝对路径），安装并启用。也可以在 DSH 终端执行 `dsh plugin add <tgz路径>`。
+- **手动安装**：打开 DSH **插件 → 添加插件**，选择/输入本 Release 的 `dsh-or-console-1.3.3.tgz`（或本地目录的 `file:`/绝对路径），安装并启用。也可以在 DSH 终端执行 `dsh plugin add <tgz路径>`。
 - **从源码链接安装（开发）**：在 DSH 插件管理里安装本目录绝对路径；本地先用 `scripts/build-release.ps1` 生成 `dist/OR-Console/OR-Console.exe`，插件会自动使用 `dist/` 下的运行时。
 
 插件包内置清洗后的 Windows 运行时（`runtime/OR-Console/`），不要求系统安装 Python；不包含本机 `config.json`、`state/`、`secrets/` 或任何 Key。无运行时（例如只从源码 `github:` 安装而未先构建）时页面会提示安装完整 Release 包或桌面便携版。
 
 插件与桌面版共用同一凭据（Windows 凭据管理器服务 `openrouter-price-monitor.console`）和同一路由算法；插件通过 `OR-Console.exe --cli ... --json-out ...` 的无窗口模式调用 `or_console/cli.py`，结果只写入临时 JSON 文件后读取。插件的同源 HTTP 桥接只接受经过 DSH `connection` admission 的 POST 请求，不做跨站请求，也不向页面返回完整密钥。
 
-> 插件版面向 DSH `>=0.3.0-rc.3 <0.4.0-0 || ^0.4.0-rc.2`、Windows x64。`dsh-market` 的公共目录来自 `awesome-dsh-plugin` 的 `data/plugins/Gongkddz__openrouter-price-monitor.yml`，条目声明 `tarball` 指向本仓库 Release 的插件 TGZ。
+> 插件版面向 DSH `>=0.3.0-rc.3`（仅设下界，不设上界，未来更高版本含预发布由 semver 判定放行）、Windows x64。`dsh-market` 的公共目录来自 `awesome-dsh-plugin` 的 `data/plugins/Gongkddz__openrouter-price-monitor.yml`，条目声明 `tarball` 指向本仓库 Release 的插件 TGZ。
 
 ## 数据与隐私
 

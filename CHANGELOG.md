@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.3.3 — 2026-12-31
+
+### 兼容性：DSH 兼容范围改为仅设下界
+
+- 根 `package.json` 的 `engines.dsh` 改为 `>=0.3.0-rc.3`：只保留下界，不再设上界，也不再分段声明；DSH 0.4 加载器以 semver `includePrerelease: true` 判定，未来更高的 DSH 版本（含预发布）直接放行，无需为每个 DSH 小版本频繁重发插件。
+- 本版只调整兼容性声明与版本元数据，不改变路由算法、预设写回保护、凭据处理或界面行为。
+- 同步升版本到 `1.3.3`：桌面端、CLI、DSH 插件继续共用同一版本号，更新版本引用、README 附件示例与 AGENTS 约定，并重建便携 ZIP、携带清洗运行时的插件 TGZ 与 `SHA256SUMS.txt`，使发布包内版本元数据一致。
+
+### 验证
+
+- DSH 插件 Node 测试 5/5 通过；Python 控制台、模型跟随与网络健壮性测试 49 项全部通过；桌面前端 `tsc --noEmit` + Vite production build 通过。
+- 通过 `scripts/build-release.ps1` 重建 PyInstaller 便携运行时、ZIP、插件 TGZ 与 `SHA256SUMS.txt`；核对摘要两行与包内容：TGZ 的 `package/package.json` 为 `version=1.3.3`、`engines.dsh= >=0.3.0-rc.3`。
+- 核对 ZIP/TGZ 不含 `state/`、`secrets/`、`tests/`、`updates/` 等本机文件；TGZ 运行时里的 `config.json` 为清洗后的默认模板，与 `config.example.json` 一致。
+- 用构建出的 `OR-Console.exe --cli status --json-out` 验证报告版本为 `1.3.3`（隔离的 `OR_CONSOLE_HOME` 临时目录）。
+- 本版未改业务逻辑，未对线上 OpenRouter 预设执行写回。
+
 ## v1.3.2 — 2026-12-30
 
 ### 兼容性：支持 DSH 0.4.0-rc.2
